@@ -19,6 +19,7 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 const { processFiles } = require('./file');
+const db = (require('./db'));
 
 // never let one bad request stop the whole server
 process.on('uncaughtException', (e) => console.error('Unexpected error (server kept running):', e));
@@ -283,16 +284,28 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3000;
-const server = app.listen(PORT, (err) => {
-  if (err) return;                       // Express 5 also calls this on errors; handled below
-  console.log(`MIKEgpt running at http://localhost:${PORT}`);
-  console.log('Chat model:', CHAT_MODELS[0]);
-  if (!API_KEY) console.log('⚠  OPENROUTER_API_KEY is missing in your .env file.');
-});
-server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') {
-    console.error(`\n❌ Port ${PORT} is already used by another program (most likely an OLD copy of this server still running).`);
-    console.error('   Close the old terminal(s), or on Windows run:  netstat -ano | findstr :' + PORT + '   then   taskkill /PID <number> /F\n');
-  } else console.error(e);
-  process.exit(1);
-});
+
+db.init()
+  .then(() => {
+    const server = app.listen(PORT, (err) => {
+      if (err) return; // Express 5 also calls this on errors; handled below
+      console.log(`MIKEgpt running at http://localhost:${PORT}`);
+      console.log('Chat model:', CHAT_MODELS[0]);
+      if (!API_KEY) console.log('⚠  OPENROUTER_API_KEY is missing in your .env file.');
+    });
+
+    server.on('error', (e) => {
+      if (e.code === 'EADDRINUSE') {
+        console.error(`\n❌ Port ${PORT} is already used by another program (most likely an OLD copy of`);
+        console.error('   Close the old terminal(s), or on Windows run:  netstat -ano | findstr :' + PORT);
+      } else {
+        console.error(e);
+      }
+      process.exit(1);
+    });
+  })
+  .catch((err) => {
+    console.error('Database failed to start:', err);
+    process.exit(1);
+  });
+
